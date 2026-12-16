@@ -1,1 +1,1 @@
-Put a public or synthetic CSV input here locally. Data files and generated outputs are ignored by Git to prevent accidental publication of sensitive or bulky data.
+sample.csv is a small synthetic dataset for the end-to-end demo. Generated outputs and watermark files stay local and are ignored by Git. Never use patient, payment, employer, or other sensitive data.
