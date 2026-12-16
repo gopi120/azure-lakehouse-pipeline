@@ -1,0 +1,6 @@
+event_id,event_time,category,amount
+evt-100,2025-01-01T09:00:00Z,order,24.50
+evt-100,2025-01-01T09:05:00Z,order,26.00
+evt-101,2025-01-02T10:30:00Z,refund,8.00
+evt-102,not-a-timestamp,order,12.00
+evt-103,2025-01-02T12:00:00Z,order,-4.00
