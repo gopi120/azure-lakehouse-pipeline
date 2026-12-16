@@ -1,68 +1,58 @@
 # Azure Lakehouse Pipeline (Local Portfolio Edition)
 
-A compact, runnable data engineering project that demonstrates ingestion, incremental processing, transformation, data quality checks, and curated output. It is designed to run locally with Python and public CSV data; the architecture notes explain how the same concepts map to Azure Data Factory, Databricks, and Delta Lake.
+A compact local data engineering demonstration of batch ingestion, incremental processing, validation, deduplication, and partitioned Parquet output. The architecture notes show how these patterns map to Azure Data Factory, Databricks, and Delta Lake.
 
-> This repository is an independent portfolio demonstration. It is not connected to an Azure account and contains no employer or sensitive data.
-
-## Data flow
-
-```mermaid
-flowchart LR
-  A[Public CSV source] --> B[Ingestion and watermark]
-  B --> C[Validation]
-  C --> D[Transform and deduplicate]
-  D --> E[Curated Parquet output]
-```
+> Independent portfolio work using synthetic data. It is not deployed in Azure and contains no employer or sensitive data.
 
 ## Features
 
 - Configurable input and output paths
-- Incremental loading using a configurable date field and saved watermark
-- Schema and required-field validation
-- Duplicate removal and normalized column names
-- Parquet output partitioned by event date
-- Run summary with row counts and rejected records
+- Incremental processing using a saved event-time watermark
+- Required-field and amount validation with quarantine output
+- Latest-record deduplication within each batch
+- Date-partitioned Parquet output with unique file names
+- Run summary and automated end-to-end checks
 
 ## Quick start
 
 Requirements: Python 3.10 or newer.
 
-```bash
+~~~bash
 python -m venv .venv
 source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
+~~~
 
-Place a CSV at `data/input.csv` with these columns:
+Run the included synthetic example:
 
-```text
+~~~bash
+python -m src.pipeline --input data/sample.csv --output data/curated --watermark data/watermark.json
+~~~
+
+The sample includes a repeated event, an invalid timestamp, and a negative amount. Expected run summary: **5 input rows, 2 accepted, 2 rejected**. The repeated event is reduced to its latest record. Re-running the same input processes zero accepted rows because the watermark has advanced.
+
+For automated checks:
+
+~~~bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+~~~
+
+## Use your own CSV
+
+Place input.csv in data/ with these columns, then run the command above using data/input.csv as the input path.
+
+~~~text
 event_id,event_time,category,amount
-```
+~~~
 
-Then run:
+## Output layout
 
-```bash
-python -m src.pipeline --input data/input.csv --output data/curated --watermark data/watermark.json
-```
+- data/curated/event_date=YYYY-MM-DD/part-ID.parquet — accepted records
+- data/curated/quarantine.csv — records that failed validation
+- data/watermark.json — newest successfully processed event time
 
-The pipeline writes partitioned Parquet files under `data/curated/` and updates the watermark only after successful processing. Do not commit real or sensitive datasets.
-
-## Quality rules
-
-- `event_id` and `event_time` must be present.
-- `event_time` must parse as a timestamp.
-- Duplicate `event_id` records are reduced to the latest event.
-- `amount`, when present, must be numeric and non-negative.
-- Invalid rows are written to a quarantine CSV with a reason.
-
-## Project structure
-
-```text
-src/       Pipeline implementation
- tests/     Automated checks
- data/      Local inputs and generated outputs (ignored by Git)
- docs/      Architecture and design notes
-```
+Generated outputs and watermarks are ignored by Git. Do not commit real or sensitive data.
 
 ## Azure mapping
 
@@ -74,6 +64,6 @@ src/       Pipeline implementation
 | JSON watermark | Pipeline metadata / control table |
 | Local logs and rejects | Azure Monitor / governed quarantine location |
 
-## Next improvements
+## Known scope
 
-Add unit and integration coverage, a Docker image, CI checks, a Delta Lake backend, and a deployment guide for an Azure sandbox.
+This learning project uses a local CSV and Parquet files. It demonstrates core batch processing patterns; it does not connect to Azure services or implement production-grade distributed locking and recovery.
