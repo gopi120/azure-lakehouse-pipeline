@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 from pathlib import Path
+from uuid import uuid4
 import pandas as pd
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -33,16 +34,19 @@ def run(input_path: Path, output_dir: Path, watermark_path: Path) -> dict:
         good = good[good["event_time"] > pd.Timestamp(previous)]
     good = good.sort_values("event_time").drop_duplicates("event_id", keep="last")
     output_dir.mkdir(parents=True, exist_ok=True)
+    run_id = uuid4().hex[:12]
     for event_date, group in good.groupby(good["event_time"].dt.strftime("%Y-%m-%d")):
         target = output_dir / f"event_date={event_date}"
         target.mkdir(parents=True, exist_ok=True)
-        group.to_parquet(target / "part-000.parquet", index=False)
+        group.to_parquet(target / f"part-{run_id}.parquet", index=False)
     if not invalid.empty:
         invalid.to_csv(output_dir / "quarantine.csv", index=False)
     max_time = good["event_time"].max() if not good.empty else None
     if max_time is not None:
         watermark_path.parent.mkdir(parents=True, exist_ok=True)
-        watermark_path.write_text(json.dumps({"event_time": max_time.isoformat()}, indent=2))
+        temporary_watermark = watermark_path.with_suffix(watermark_path.suffix + ".tmp")
+        temporary_watermark.write_text(json.dumps({"event_time": max_time.isoformat()}, indent=2))
+        temporary_watermark.replace(watermark_path)
     summary = {"input_rows": int(len(frame)), "accepted_rows": int(len(good)), "rejected_rows": int(len(invalid)), "max_event_time": max_time.isoformat() if max_time is not None else None}
     logging.info("Run summary: %s", summary)
     return summary
